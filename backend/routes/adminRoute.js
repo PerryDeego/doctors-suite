@@ -1,5 +1,5 @@
 import express from 'express';
-import { addDoctor, adminLogin, doctorList, getSettings, updateSettings, adminDashboard, appointmentsAdmin, appointmentCancel, appointmentComplete, appointmentUpdate, patientsList, setPatientStatus, updatePatient, setPatientRole, rolesList, addRole, updateRole, deleteRole, addUser } from '../controllers/adminController.js';
+import { addDoctor, adminLogin, doctorList, getSettings, updateSettings, resetSettings, adminDashboard, appointmentsAdmin, appointmentCancel, appointmentComplete, appointmentUpdate, patientsList, setPatientStatus, updatePatient, setPatientRole, rolesList, addRole, updateRole, deleteRole, addUser } from '../controllers/adminController.js';
 import { adminUpdatePayment } from '../controllers/paymentController.js';
 import { changeAvailability } from '../controllers/doctorController.js';
 import upload from '../middleware/multer.js';
@@ -29,5 +29,6 @@ adminRouter.post('/update-appointment', adminAuth, appointmentUpdate);
 adminRouter.post('/update-payment', adminAuth, adminUpdatePayment);
 adminRouter.get('/settings', adminAuth, getSettings);
 adminRouter.put('/update-settings', adminAuth, updateSettings);
+adminRouter.post('/reset-settings', adminAuth, resetSettings);
 
 export default adminRouter;

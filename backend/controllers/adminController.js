@@ -7,7 +7,7 @@ import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
 import roleModel from "../models/roleModel.js";
 import { doctorSchema } from "../validation/validation.js";
-import Setting from "../models/settingModel.js";
+import Setting, { SETTINGS_DEFAULTS } from "../models/settingModel.js";
 
 const DEFAULT_ROLES = [
   { key: "patient", name: "Patient", description: "Standard patient account.", permissions: ["book_appointments", "view_own_records"], isSystem: true },
@@ -402,15 +402,31 @@ const appointmentUpdate = async (req, res) => {
   }
 };
 
+const NUMBER_RANGES = {
+  slotDuration: [5, 240],
+  maxAdvanceDays: [1, 365],
+  cancellationWindowHours: [0, 168],
+  reminderLeadHours: [0, 168],
+  taxPercent: [0, 100],
+  sessionTimeoutMinutes: [5, 1440],
+  passwordMinLength: [6, 64],
+  maxLoginAttempts: [1, 20],
+};
+
+const EMAIL_FIELDS = ["adminEmail", "supportEmail"];
+
+const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+const settingsDefaults = () => ({
+  ...SETTINGS_DEFAULTS,
+  adminEmail: process.env.ADMIN_EMAIL || SETTINGS_DEFAULTS.adminEmail,
+});
+
 const getSettings = async (req, res) => {
   try {
     let settings = await Setting.findOne({});
     if (!settings) {
-      settings = await Setting.create({
-        appTitle: "Doctors Suite",
-        adminEmail: process.env.ADMIN_EMAIL || "admin@doctorssuite.com",
-        notificationEnabled: false,
-      });
+      settings = await Setting.create(settingsDefaults());
     }
     return res.status(200).json({ success: true, settings });
   } catch (error) {
@@ -421,19 +437,53 @@ const getSettings = async (req, res) => {
 
 const updateSettings = async (req, res) => {
   try {
-    const allowed = {
-      appTitle: req.body.appTitle?.trim(),
-      adminEmail: req.body.adminEmail?.toLowerCase().trim(),
-      notificationEnabled: req.body.notificationEnabled,
-    };
-    // remove undefined
-    Object.keys(allowed).forEach((k) => allowed[k] === undefined && delete allowed[k]);
+    const updates = {};
 
-    if (allowed.appTitle !== undefined && !allowed.appTitle) {
+    for (const key of Object.keys(SETTINGS_DEFAULTS)) {
+      if (req.body[key] === undefined) continue;
+      const defaultValue = SETTINGS_DEFAULTS[key];
+      const raw = req.body[key];
+
+      if (typeof defaultValue === "boolean") {
+        updates[key] = raw === true || raw === "true";
+        continue;
+      }
+
+      if (typeof defaultValue === "number") {
+        const value = Number(raw);
+        if (!Number.isFinite(value)) {
+          return res.status(400).json({ success: false, message: `${key} must be a valid number.` });
+        }
+        const range = NUMBER_RANGES[key];
+        if (range && (value < range[0] || value > range[1])) {
+          return res.status(400).json({
+            success: false,
+            message: `${key} must be between ${range[0]} and ${range[1]}.`,
+          });
+        }
+        updates[key] = value;
+        continue;
+      }
+
+      const value = String(raw ?? "").trim();
+      if (EMAIL_FIELDS.includes(key) && value && !isEmail(value)) {
+        return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+      }
+      if (key === "primaryColor" && value && !/^#[0-9a-fA-F]{6}$/.test(value)) {
+        return res.status(400).json({ success: false, message: "Primary color must be a hex value like #2D68C4." });
+      }
+      updates[key] = value;
+    }
+
+    if (updates.appTitle !== undefined && !updates.appTitle) {
       return res.status(400).json({ success: false, message: "App title is required." });
     }
 
-    const updatedSettings = await Setting.findOneAndUpdate({}, allowed, {
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ success: false, message: "No settings were provided." });
+    }
+
+    const updatedSettings = await Setting.findOneAndUpdate({}, updates, {
       new: true,
       upsert: true,
       runValidators: true,
@@ -442,7 +492,23 @@ const updateSettings = async (req, res) => {
     return res.status(200).json({ success: true, message: "Settings saved.", settings: updatedSettings });
   } catch (error) {
     console.error("updateSettings error:", error);
-    return res.status(500).json({ success: false, message: "Unable to save settings." });
+    return res.status(500).json({ success: false, message: error?.message || "Unable to save settings." });
+  }
+};
+
+const resetSettings = async (req, res) => {
+  try {
+    const defaults = settingsDefaults();
+    const updatedSettings = await Setting.findOneAndUpdate({}, defaults, {
+      new: true,
+      upsert: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    });
+    return res.status(200).json({ success: true, message: "Settings restored to defaults.", settings: updatedSettings });
+  } catch (error) {
+    console.error("resetSettings error:", error);
+    return res.status(500).json({ success: false, message: "Unable to reset settings." });
   }
 };
 
@@ -737,4 +803,4 @@ const addUser = async (req, res) => {
   }
 };
 
-export { addDoctor, adminLogin, getSettings, doctorList, updateSettings, adminDashboard, appointmentsAdmin, appointmentCancel, appointmentComplete, appointmentUpdate, patientsList, setPatientStatus, updatePatient, setPatientRole, rolesList, addRole, updateRole, deleteRole, addUser };
+export { addDoctor, adminLogin, getSettings, doctorList, updateSettings, resetSettings, adminDashboard, appointmentsAdmin, appointmentCancel, appointmentComplete, appointmentUpdate, patientsList, setPatientStatus, updatePatient, setPatientRole, rolesList, addRole, updateRole, deleteRole, addUser };
