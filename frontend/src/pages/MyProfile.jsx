@@ -1,160 +1,210 @@
-import React, { useState } from 'react';
-import { assets } from "../assets/assets_frontend/assets";
-import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaCalendarAlt } from 'react-icons/fa';
+import React, { useContext, useEffect, useState } from "react";
+import axios from "axios";
+import { toast } from "react-toastify";
+import { AppContext } from "../context/AppContext";
+import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaCalendarAlt } from "react-icons/fa";
 
 const MyProfile = () => {
+  const { userData, setUserData, token, backendURL, loadUserProfile, assets } = useContext(AppContext);
   const [isEdit, setIsEdit] = useState(false);
-  const [userInfo, setUserInfo] = useState({
-    name: "Admin user",
-    image: assets.profile_pic,
-    email: "adminuser@support.com",
-    phone: "+1-757-864-4874",
-    address: {
-      line1: "14th NW Greengrass Ave",
-      line2: "Pastures, Australia"
-    },
-    gender: "Male",
-    dob: "1990-01-01"
-  });
+  const [image, setImage] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(null);
 
-  const handleEditToggle = () => {
-    setIsEdit(!isEdit);
+  useEffect(() => {
+    if (userData) {
+      setForm({
+        name: userData.name || "",
+        phone: userData.phone || "",
+        address: {
+          line1: userData.address?.line1 || "",
+          line2: userData.address?.line2 || "",
+          city: userData.address?.city || "",
+          state: userData.address?.state || "",
+          zipcode: userData.address?.zipcode || "",
+        },
+        gender: userData.gender || "Not Selected",
+        dob: userData.dob || "",
+        image: userData.image || "",
+        email: userData.email || "",
+      });
+    }
+  }, [userData]);
+
+  const handleSave = async () => {
+    if (!token) return toast.info("Please log in.");
+    try {
+      setSaving(true);
+      const fd = new FormData();
+      fd.append("name", form.name);
+      fd.append("phone", form.phone || "");
+      fd.append("dob", form.dob || "");
+      fd.append("gender", form.gender || "Not Selected");
+      fd.append("address", JSON.stringify(form.address || {}));
+      if (image) fd.append("image", image);
+
+      const { data } = await axios.post(`${backendURL}/api/user/update-profile`, fd, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (data.success) {
+        toast.success(data.message || "Profile updated.");
+        setUserData(data.user);
+        setIsEdit(false);
+        setImage(null);
+        await loadUserProfile();
+      } else {
+        toast.error(data.message || "Unable to update profile.");
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Unable to update profile.");
+    } finally {
+      setSaving(false);
+    }
   };
 
+  if (!token) {
+    return <div className="py-16 text-center text-slate-600">Please log in to view your profile.</div>;
+  }
+  if (!form) {
+    return <div className="py-16 text-center text-slate-600">Loading profile...</div>;
+  }
+
   return (
-    <div className='text-center py-10'>
-      <h2 className="text-4xl sm:text-5xl leading-normal font-extrabold tracking-tight text-gray-900">
-        User <span className="text-primary">Profile</span>
-      </h2>
+    <div className="py-10">
+      <div className="max-w-2xl mx-auto">
+        <h2 className="text-3xl font-bold text-slate-900 mb-2">My profile</h2>
+        <p className="text-slate-500 mb-8">Manage your personal information and contact details.</p>
 
-      <div className="max-w-md mx-auto mt-8">
-        <div className="bg-white shadow-lg rounded-lg p-6">
-          <div className="flex flex-col items-center">
-            <img
-              src={userInfo.image}
-              alt="Profile"
-              className="w-32 h-32 rounded-full border-2 border-gray-300 mb-4"
-            />
-
-            {/* Editable Name */}
-            <div className="flex items-center mb-4 w-full">
-              <FaUser className="mr-2 text-gray-600" />
-              <label className="block text-sm font-medium text-gray-700 w-1/3">Name</label>
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
+          <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
+            <div className="relative">
+              <img
+                src={image ? URL.createObjectURL(image) : (form.image || assets.profile_pic)}
+                alt="Profile"
+                className="w-28 h-28 rounded-full object-cover border-4 border-slate-100 bg-slate-100"
+                onError={(e) => { e.currentTarget.src = assets.profile_pic; }}
+              />
+              {isEdit && (
+                <label className="absolute bottom-0 right-0 bg-primary text-white text-xs px-2 py-1 rounded-full cursor-pointer shadow">
+                  Change
+                  <input type="file" accept="image/*" hidden onChange={(e) => setImage(e.target.files?.[0] || null)} />
+                </label>
+              )}
+            </div>
+            <div className="text-center sm:text-left">
               {isEdit ? (
                 <input
                   type="text"
-                  value={userInfo.name}
-                  onChange={(e) => setUserInfo({ ...userInfo, name: e.target.value })}
-                  className="border p-2 w-2/3 rounded-md"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="text-2xl font-semibold text-slate-900 border-b border-slate-300 focus:outline-none focus:border-primary bg-transparent text-center sm:text-left"
                 />
               ) : (
-                <h2 className="text-xl font-semibold w-2/3">{userInfo.name}</h2>
+                <h3 className="text-2xl font-semibold text-slate-900">{form.name}</h3>
               )}
+              <p className="text-slate-500 mt-1 flex items-center gap-2 justify-center sm:justify-start">
+                <FaEnvelope className="text-slate-400" /> {form.email}
+              </p>
             </div>
+          </div>
 
-            {/* Divider */}
-            <hr className="w-full my-4 border-gray-300" />
+          <hr className="my-6 border-slate-100" />
 
-            {/* Email */}
-            <div className="flex items-center mb-4 w-full">
-              <FaEnvelope className="mr-2 text-gray-600" />
-              <label className="block text-sm font-medium text-gray-700 w-1/3">Email</label>
-              <p className="text-gray-600 w-2/3">{userInfo.email}</p>
-            </div>
-
-            {/* Phone */}
-            <div className="flex items-center mb-4 w-full">
-              <FaPhone className="mr-2 text-gray-600" />
-              <label className="block text-sm font-medium text-gray-700 w-1/3">Phone</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700 flex items-center gap-2"><FaPhone className="text-slate-400" /> Phone</span>
               {isEdit ? (
                 <input
-                  type="text"
-                  value={userInfo.phone}
-                  onChange={(e) => setUserInfo({ ...userInfo, phone: e.target.value })}
-                  className="border p-2 w-2/3 rounded-md"
+                  type="tel"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="mt-1 w-full p-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-primary"
+                  placeholder="Phone number"
                 />
               ) : (
-                <p className="text-gray-600 w-2/3">{userInfo.phone}</p>
+                <p className="mt-1 text-slate-700">{form.phone || "Not provided"}</p>
               )}
-            </div>
+            </label>
 
-            {/* Address */}
-            <div className="flex items-center mb-4 w-full">
-              <FaMapMarkerAlt className="mr-2 text-gray-600" />
-              <label className="block text-sm font-medium text-gray-700 w-1/3">Address</label>
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700 flex items-center gap-2"><FaCalendarAlt className="text-slate-400" /> Date of birth</span>
               {isEdit ? (
-                <>
-                  <input
-                    type="text"
-                    value={userInfo.address.line1}
-                    onChange={(e) => setUserInfo({ ...userInfo, address: { ...userInfo.address, line1: e.target.value } })}
-                    className="border p-2 mb-1 w-full rounded-md"
-                    placeholder="Address Line 1"
-                  />
-                  <input
-                    type="text"
-                    value={userInfo.address.line2}
-                    onChange={(e) => setUserInfo({ ...userInfo, address: { ...userInfo.address, line2: e.target.value } })}
-                    className="border p-2 w-full rounded-md"
-                    placeholder="Address Line 2"
-                  />
-                </>
+                <input
+                  type="date"
+                  value={form.dob ? String(form.dob).slice(0, 10) : ""}
+                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                  className="mt-1 w-full p-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-primary"
+                />
               ) : (
-                <p className="text-gray-600 w-2/3">{`${userInfo.address.line1}, ${userInfo.address.line2}`}</p>
+                <p className="mt-1 text-slate-700">{form.dob ? new Date(form.dob).toLocaleDateString() : "Not provided"}</p>
               )}
-            </div>
+            </label>
 
-            {/* Divider */}
-            <hr className="w-full my-4 border-gray-300" />
-
-            {/* Gender */}
-            <div className="flex items-center mb-4 w-full">
-              <label className="block text-sm font-medium text-gray-700 w-1/3">Gender</label>
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700 flex items-center gap-2"><FaUser className="text-slate-400" /> Gender</span>
               {isEdit ? (
                 <select
-                  value={userInfo.gender}
-                  onChange={(e) => setUserInfo({ ...userInfo, gender: e.target.value })}
-                  className="border p-2 w-full rounded-md"
+                  value={form.gender || "Not Selected"}
+                  onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                  className="mt-1 w-full p-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-primary bg-white"
                 >
-                  <option value="">Select Gender</option>
+                  <option value="Not Selected">Select</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
                 </select>
               ) : (
-                <p className="text-gray-600 w-2/3">{userInfo.gender}</p>
+                <p className="mt-1 text-slate-700">{form.gender || "Not selected"}</p>
               )}
-            </div>
+            </label>
 
-            {/* Date of Birth */}
-            <div className="flex items-center mb-4 w-full">
-              <FaCalendarAlt className="mr-2 text-gray-600" />
-              <label className="block text-sm font-medium text-gray-700 w-1/3">Date of Birth</label>
+            <div className="block sm:col-span-2">
+              <span className="text-sm font-medium text-slate-700 flex items-center gap-2"><FaMapMarkerAlt className="text-slate-400" /> Address</span>
               {isEdit ? (
-                <input
-                  type="date"
-                  value={userInfo.dob}
-                  onChange={(e) => setUserInfo({ ...userInfo, dob: e.target.value })}
-                  className="border p-2 w-full rounded-md"
-                />
+                <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input type="text" value={form.address.line1} onChange={(e) => setForm({ ...form, address: { ...form.address, line1: e.target.value } })} className="p-3 border border-slate-300 rounded-lg" placeholder="Address line 1" />
+                  <input type="text" value={form.address.line2} onChange={(e) => setForm({ ...form, address: { ...form.address, line2: e.target.value } })} className="p-3 border border-slate-300 rounded-lg" placeholder="Address line 2" />
+                  <input type="text" value={form.address.city || ""} onChange={(e) => setForm({ ...form, address: { ...form.address, city: e.target.value } })} className="p-3 border border-slate-300 rounded-lg" placeholder="City" />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input type="text" value={form.address.state || ""} onChange={(e) => setForm({ ...form, address: { ...form.address, state: e.target.value } })} className="p-3 border border-slate-300 rounded-lg" placeholder="State" />
+                    <input type="text" value={form.address.zipcode || ""} onChange={(e) => setForm({ ...form, address: { ...form.address, zipcode: e.target.value } })} className="p-3 border border-slate-300 rounded-lg" placeholder="ZIP" />
+                  </div>
+                </div>
               ) : (
-                <p className="text-gray-600 w-2/3">{new Date(userInfo.dob).toLocaleDateString()}</p>
+                <p className="mt-1 text-slate-700">
+                  {[form.address.line1, form.address.line2, form.address.city, form.address.state, form.address.zipcode].filter(Boolean).join(", ") || "Not provided"}
+                </p>
               )}
             </div>
           </div>
 
-          {/* Divider */}
-          <hr className="w-full my-4 border-gray-300" />
-
-          {/* Edit/Save Button */}
-          <button
-            onClick={handleEditToggle}
-            className={`mt-4 px-6 py-2 border ${isEdit ? 'border-green-600' : 'border-blue-600'} 
-                        ${isEdit ? 'text-green-600' : 'text-blue-600'} rounded-lg 
-                        hover:bg-${isEdit ? 'green' : 'blue'}600 hover:text-indigo-600 transition duration=300 w-full`}
-          >
-            {isEdit ? 'Save' : 'Edit'}
-          </button>
+          <div className="mt-8 flex gap-3">
+            {isEdit ? (
+              <>
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className={`px-6 py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-700 transition ${saving ? "opacity-60 cursor-not-allowed" : ""}`}
+                >
+                  {saving ? "Saving..." : "Save changes"}
+                </button>
+                <button
+                  onClick={() => { setIsEdit(false); setImage(null); setForm((f) => ({ ...f, name: userData.name, phone: userData.phone || "", dob: userData.dob || "", gender: userData.gender || "Not Selected", address: { line1: userData.address?.line1 || "", line2: userData.address?.line2 || "", city: userData.address?.city || "", state: userData.address?.state || "", zipcode: userData.address?.zipcode || "" }, image: userData.image || "" })); }}
+                  className="px-6 py-2.5 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setIsEdit(true)}
+                className="px-6 py-2.5 border border-primary text-primary rounded-lg font-medium hover:bg-blue-50 transition"
+              >
+                Edit profile
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

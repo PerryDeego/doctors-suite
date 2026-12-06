@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="44" viewBox="0 0 220 44" fill="none">
+  <defs>
+    <linearGradient id="dsBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <!-- Icon: rounded medical cross / suite mark -->
+  <rect x="2" y="4" width="36" height="36" rx="11" fill="url(#dsBlue)"/>
+  <rect x="17.5" y="12" width="5" height="20" rx="2.2" fill="#FFFFFF"/>
+  <rect x="10" y="19.5" width="20" height="5" rx="2.2" fill="#FFFFFF"/>
+  <path d="M29.5 10.5c2.2 0 4 1.8 4 4v.5h-2.2v-.5c0-1-.8-1.8-1.8-1.8H28V10.5h1.5Z" fill="#BFDBFE" opacity=".9"/>
+  <!-- Wordmark -->
+  <text x="48" y="24" font-family="Inter, Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#0F172A">Doctors</text>
+  <text x="132" y="24" font-family="Inter, Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#2563EB">Suite</text>
+  <text x="49" y="37" font-family="Inter, Arial, Helvetica, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.2" fill="#64748B">CARE • BOOKING • RECORDS</text>
+</svg>

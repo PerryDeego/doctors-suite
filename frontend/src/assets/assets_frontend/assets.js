@@ -88,34 +88,84 @@ export const assets = {
 // Exporting specialty data
 export const specialityData = [
   {
-    speciality: "Dermatologist",
-    image: Dermatologist,
-    description: "A dermatologist is a medical doctor who specializes in the diagnosis and treatment of skin, hair, and nail disorders.",
-  },
-  {
-    speciality: "Gastroenterologist",
-    image: Gastroenterologist,
-    description: "A gastroenterologist is a medical doctor who specializes in the diagnosis and treatment of disorders related to the digestive system.",
-  },
-  {
     speciality: "General physician",
     image: General_physician,
-    description: "A general physician is a medical doctor who provides primary care to patients, diagnosing and treating a wide range of medical conditions.",
+    description: "Provides primary care, routine checkups, diagnosis, and treatment for a wide range of common health conditions.",
+  },
+  {
+    speciality: "Dermatologist",
+    image: Dermatologist,
+    description: "Diagnoses and treats skin, hair, and nail conditions, including acne, eczema, and infections.",
   },
   {
     speciality: "Gynecologist",
     image: Gynecologist,
-    description: "A gynecologist is a medical doctor who specializes in the diagnosis and treatment of disorders related to the female reproductive system.",
+    description: "Specializes in women's reproductive health, pregnancy care, and related conditions.",
   },
   {
     speciality: "Pediatricians",
     image: Pediatricians,
-    description: "A pediatrician is a medical doctor who specializes in the diagnosis and treatment of disorders related to infants, children, and adolescents.",
+    description: "Provides medical care for infants, children, and adolescents, including growth and development monitoring.",
   },
   {
     speciality: "Neurologist",
     image: Neurologist,
-    description: "A neurologist is a medical doctor who specializes in the diagnosis and treatment of disorders related to the nervous system.",
+    description: "Diagnoses and treats disorders of the brain, spinal cord, nerves, and nervous system.",
+  },
+  {
+    speciality: "Gastroenterologist",
+    image: Gastroenterologist,
+    description: "Specializes in digestive system disorders, including stomach, intestines, liver, and pancreas.",
+  },
+  {
+    speciality: "Cardiologist",
+    image: General_physician,
+    description: "Diagnoses and treats heart and blood vessel conditions, including hypertension and heart disease.",
+  },
+  {
+    speciality: "Orthopedic Surgeon",
+    image: General_physician,
+    description: "Treats bone, joint, muscle, ligament, and spine conditions, including injuries and arthritis.",
+  },
+  {
+    speciality: "ENT Specialist",
+    image: General_physician,
+    description: "Treats ear, nose, throat, sinus, and related head and neck conditions.",
+  },
+  {
+    speciality: "Ophthalmologist",
+    image: General_physician,
+    description: "Provides medical and surgical eye care, including vision problems and eye diseases.",
+  },
+  {
+    speciality: "Psychiatrist",
+    image: General_physician,
+    description: "Diagnoses and treats mental health conditions, including anxiety, depression, and mood disorders.",
+  },
+  {
+    speciality: "Endocrinologist",
+    image: General_physician,
+    description: "Treats hormone-related conditions such as diabetes, thyroid disorders, and metabolic issues.",
+  },
+  {
+    speciality: "Pulmonologist",
+    image: General_physician,
+    description: "Specializes in lung and respiratory conditions such as asthma, COPD, and infections.",
+  },
+  {
+    speciality: "Urologist",
+    image: General_physician,
+    description: "Treats urinary tract and male reproductive system conditions.",
+  },
+  {
+    speciality: "Dentist",
+    image: General_physician,
+    description: "Provides oral health care, including teeth, gums, and mouth diagnosis and treatment.",
+  },
+  {
+    speciality: "Oncologist",
+    image: General_physician,
+    description: "Diagnoses and treats cancer, and coordinates cancer care and treatment plans.",
   },
 ];
 

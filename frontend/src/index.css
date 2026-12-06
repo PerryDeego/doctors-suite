@@ -4,14 +4,34 @@
 @tailwind components;
 @tailwind utilities;
 
-*{
-    font-family: Outfit;
+* {
+  font-family: Outfit, system-ui, -apple-system, sans-serif;
+}
+
+body {
+  @apply bg-white text-slate-800 antialiased;
 }
 
 .active hr {
-    @apply block
+  @apply block;
 }
 
 ::-webkit-scrollbar {
-    @apply hidden
+  @apply hidden;
+}
+
+/* Make react-calendar blend with the UI */
+.react-calendar {
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 0.75rem;
+  padding: 0.5rem;
+  font-family: Outfit, system-ui, sans-serif;
+}
+.react-calendar__tile--active {
+  background: #2D68C4 !important;
+  border-radius: 0.5rem;
+}
+.react-calendar__tile--now {
+  background: #eff6ff;
+  border-radius: 0.5rem;
 }

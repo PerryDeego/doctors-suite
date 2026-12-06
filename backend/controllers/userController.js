@@ -1,237 +1,241 @@
 import bcrypt from "bcrypt";
-import cloudinary from "cloudinary";
+import crypto from "crypto";
+import { v2 as cloudinary } from "cloudinary";
 import validator from "validator";
 import jwt from "jsonwebtoken";
 import userModel from "../models/userModel.js";
 
-// ------ API to register user
+const createToken = (id) =>
+  jwt.sign({ id }, process.env.JWT_SECRET_KEY, { expiresIn: "7d" });
+
+const sanitizeUser = (user) => {
+  const obj = user.toObject ? user.toObject() : user;
+  delete obj.password;
+  return obj;
+};
+
+const forgotPassword = async (req, res) => {
+  try {
+    const email = req.body.email?.toLowerCase().trim();
+    if (!email || !validator.isEmail(email)) {
+      return res.status(400).json({ success: false, message: "A valid email is required." });
+    }
+    const user = await userModel.findOne({ email });
+    // Always return generic success to avoid account enumeration.
+    if (!user) return res.status(200).json({ success: true, message: "If an account exists, password reset instructions are available." });
+
+    const rawToken = crypto.randomBytes(24).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    user.resetPasswordTokenHash = tokenHash;
+    user.resetPasswordExpires = Date.now() + 1000 * 60 * 30; // 30 min
+    await user.save();
+
+    const payload = { success: true, message: "If an account exists, password reset instructions are available." };
+    // No email provider configured in this project; expose token for dev/local use.
+    if (process.env.NODE_ENV !== "production") {
+      payload.devResetToken = rawToken;
+      payload.note = "Email delivery is not configured. Use this reset token in the reset form (dev/local only).";
+    }
+    return res.status(200).json(payload);
+  } catch (error) {
+    console.error("forgotPassword error:", error);
+    return res.status(500).json({ success: false, message: "Unable to process password reset request." });
+  }
+};
+
+const resetPassword = async (req, res) => {
+  try {
+    const token = String(req.body.token || "").trim();
+    const password = req.body.password || "";
+    if (!token) return res.status(400).json({ success: false, message: "Reset token is required." });
+    if (password.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 8 characters long." });
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const user = await userModel.findOne({
+      resetPasswordTokenHash: tokenHash,
+      resetPasswordExpires: { $gt: Date.now() },
+    });
+    if (!user) return res.status(400).json({ success: false, message: "Invalid or expired reset token." });
+
+    const salt = await bcrypt.genSalt(10);
+    user.password = await bcrypt.hash(password, salt);
+    user.resetPasswordTokenHash = "";
+    user.resetPasswordExpires = 0;
+    await user.save();
+
+    return res.status(200).json({ success: true, message: "Password reset successful. Please log in." });
+  } catch (error) {
+    console.error("resetPassword error:", error);
+    return res.status(500).json({ success: false, message: "Unable to reset password." });
+  }
+};
+
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const name = req.body.name?.trim();
+    const email = req.body.email?.toLowerCase().trim();
+    const password = req.body.password || "";
 
-    // Check for required fields
     if (!name || !email || !password) {
-      return res.status(400).json({ message: "All fields are required" });
+      return res.status(400).json({ success: false, message: "All fields are required." });
     }
-
-    // Validate email format
     if (!validator.isEmail(email)) {
-      return res
-        .status(400)
-        .json({ message: "Invalid email format - Format: email@support.com" });
+      return res.status(400).json({ success: false, message: "Invalid email format." });
     }
-
-    // Validate password (e.g., minimum length)
     if (password.length < 8) {
-      return res
-        .status(400)
-        .json({ message: "Password must be at least 8 characters long" });
+      return res.status(400).json({ success: false, message: "Password must be at least 8 characters long." });
     }
 
-    // Check if user already exists
     const existingUser = await userModel.findOne({ email });
     if (existingUser) {
-      return res
-        .status(400)
-        .json({ message: "User  with this email already exists" });
+      return res.status(409).json({ success: false, message: "An account with this email already exists." });
     }
 
-    // Hash the password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Create a new user
-    const newUser = new userModel({
-      name,
-      email,
-      password: hashedPassword,
+    const newUser = await userModel.create({ name, email, password: hashedPassword });
+    const token = createToken(newUser._id);
+
+    return res.status(201).json({
+      success: true,
+      message: "Account created successfully.",
+      token,
+      user: sanitizeUser(newUser),
     });
-
-    // Save the user to the database
-    await newUser.save();
-
-    // Generate a token
-    const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET_KEY, {
-      expiresIn: "1h",
-    }); // Set expiration time as needed
-
-    // Respond with success message
-    return res
-      .status(201)
-      .json({ message: "User  registered successfully", token });
   } catch (error) {
-    console.error(error); // Log the error for debugging
-    return res.status(500).json({ message: "Internal server error" });
+    console.error("registerUser error:", error);
+    return res.status(500).json({ success: false, message: "Unable to register right now." });
   }
 };
 
-// ------ API to login user
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = req.body.email?.toLowerCase().trim();
+    const password = req.body.password || "";
 
     if (!email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Email and password are required" });
+      return res.status(400).json({ success: false, message: "Email and password are required." });
     }
-
-    // Validate email format
     if (!validator.isEmail(email)) {
-      return res
-        .status(400)
-        .json({ message: "Invalid email format - Format: [email@domain.com]" });
+      return res.status(400).json({ success: false, message: "Invalid email format." });
     }
 
-    // Find the user by email
     const user = await userModel.findOne({ email });
     if (!user) {
-      return res.status(400).json({ message: "Invalid email or password" });
+      return res.status(401).json({ success: false, message: "Invalid email or password." });
     }
 
-    // Compare the provided password with the hashed password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(400).json({ message: "Invalid email or password" });
+      return res.status(401).json({ success: false, message: "Invalid email or password." });
+    }
+    if (user.isActive === false) {
+      return res.status(403).json({ success: false, message: "Your account has been deactivated. Please contact support." });
     }
 
-    // Generate a token
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, {
-      expiresIn: "30m",
+    const token = createToken(user._id);
+    return res.status(200).json({
+      success: true,
+      message: "Login successful.",
+      token,
+      user: sanitizeUser(user),
     });
-
-    // Respond with success message and token
-    return res.status(200).json({ message: "Login successful", token });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Internal server error" });
+    console.error("loginUser error:", error);
+    return res.status(500).json({ success: false, message: "Unable to login right now." });
   }
 };
 
-// ------ API to login user profile info
 const getProfile = async (req, res) => {
   try {
-    const userId = req.user.id;
-
-    // Find the user by ID
-    const user = await userModel.findById(userId).select("-password"); // Exclude password from the response
+    const user = await userModel.findById(req.user.id).select("-password");
     if (!user) {
-      return res.status(404).json({ message: "User  not found" });
+      return res.status(404).json({ success: false, message: "User not found." });
     }
-
-    // Respond with user profile information
-    return res.status(200).json({ user });
+    return res.status(200).json({ success: true, user });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Internal server error" });
+    console.error("getProfile error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load profile." });
   }
 };
 
-// ------ API to update user profile
 const updateProfile = async (req, res) => {
   try {
-    const userId = req.user.id; // Get userId from req.user
+    const userId = req.user.id;
+    const { name, phone, dob, gender } = req.body;
+    let address = req.body.address;
 
-    const { name, email, phone, address, dob, gender } = req.body;
-    const profileImage = req.file;
-
-    // Validate name
-    if (name && name.trim().length === 0) {
-      return res.status(400).json({ message: "Name cannot be empty" });
+    // address may arrive as JSON string (multipart) or object
+    if (typeof address === "string") {
+      try { address = JSON.parse(address); } catch { address = undefined; }
     }
 
-    // Validate email format if provided
-    if (email && !validator.isEmail(email)) {
-      return res
-        .status(400)
-        .json({ message: "Invalid email format - Format: email@support.com" });
-    }
-
-    // Validate phone number format if provided
-    if (phone && !/^\+?[1-9]\d{1,14}$/.test(phone)) {
-      return res.status(400).json({ message: "Invalid phone number format" });
-    }
-
-    // Validate address if provided
-    if (address && address.trim().length === 0) {
-      return res.status(400).json({ message: "Address cannot be empty" });
-    }
-
-    // Validate date of birth if provided
-    if (dob) {
-      const dobDate = new Date(dob);
-      if (isNaN(dobDate.getTime())) {
-        return res.status(400).json({ message: "Invalid date of birth" });
-      }
-      // Check if the user is at least 18 years old
-      const today = new Date();
-      const age = today.getFullYear() - dobDate.getFullYear();
-      const monthDiff = today.getMonth() - dobDate.getMonth();
-      if (
-        monthDiff < 0 ||
-        (monthDiff === 0 && today.getDate() < dobDate.getDate())
-      ) {
-        age--;
-      }
-      if (age < 18) {
-        return res
-          .status(400)
-          .json({ message: "You must be at least 18 years old" });
-      }
-    }
-
-    // Validate gender if provided
-    const validGenders = ["male", "female"];
-    if (gender && !validGenders.includes(gender.toLowerCase())) {
-      return res
-        .status(400)
-        .json({ message: "Gender must be 'male', or 'female'" });
-    }
-
-    // Prepare the update object data
     const updateData = {};
-    if (name) updateData.name = name;
-    if (email) updateData.email = email;
-    if (phone) updateData.phone = phone;
-    if (address) updateData.address = address;
-    if (dob) updateData.dob = dob;
-    if (gender) updateData.gender = gender;
-
-    // Update the user in the database
-    const updatedUser = await userModel
-      .findByIdAndUpdate(userId, updateData, { new: true, runValidators: true })
-      .select("-password");
-
-    // Check if user was found and updated
-    if (!updatedUser) {
-      return res.status(404).json({ message: "User  not found" });
+    if (name !== undefined) {
+      if (!name.trim()) return res.status(400).json({ success: false, message: "Name cannot be empty." });
+      updateData.name = name.trim();
     }
-
-    // Upload image using Cloudinary storage if provided
-    let imageURL = null;
-    if (profileImage) {
-      try {
-        const imageUpload = await cloudinary.uploader.upload(
-          profileImage.path,
-          { resource_type: "image" }
-        );
-        imageURL = imageUpload.secure_url;
-        updatedUser.image = imageURL; // Update the image URL in the user object
-        await updatedUser.save(); // Save the updated user object
-      } catch (uploadError) {
-        console.error("Cloudinary upload error:", uploadError);
-        return res.status(500).json({ message: "Error uploading image" });
+    if (phone !== undefined) {
+      const normalized = String(phone).trim();
+      if (normalized && !/^\+?[0-9\s().-]{7,20}$/.test(normalized)) {
+        return res.status(400).json({ success: false, message: "Invalid phone number format." });
+      }
+      updateData.phone = normalized;
+    }
+    if (address !== undefined) {
+      updateData.address = {
+        line1: address?.line1?.trim?.() || "",
+        line2: address?.line2?.trim?.() || "",
+        city: address?.city?.trim?.() || "",
+        state: address?.state?.trim?.() || "",
+        zipcode: address?.zipcode?.trim?.() || "",
+      };
+    }
+    if (dob !== undefined) {
+      if (dob) {
+        const dobDate = new Date(dob);
+        if (Number.isNaN(dobDate.getTime())) {
+          return res.status(400).json({ success: false, message: "Invalid date of birth." });
+        }
+        const today = new Date();
+        let age = today.getFullYear() - dobDate.getFullYear();
+        const m = today.getMonth() - dobDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+        if (age < 0 || age > 120) {
+          return res.status(400).json({ success: false, message: "Please provide a valid date of birth." });
+        }
+        updateData.dob = dob;
+      } else {
+        updateData.dob = "";
       }
     }
+    if (gender !== undefined) {
+      const allowed = ["Male", "Female", "Other", "Not Selected", ""];
+      if (!allowed.includes(gender)) {
+        return res.status(400).json({ success: false, message: "Invalid gender value." });
+      }
+      updateData.gender = gender || "Not Selected";
+    }
 
-    // Respond with the updated user information
-    return res
-      .status(200)
-      .json({ message: "Profile updated successfully", user: updatedUser });
+    if (req.file) {
+      if (!process.env.CLOUDINARY_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_SECRET_KEY) {
+        return res.status(500).json({ success: false, message: "Image upload is not configured." });
+      }
+      const upload = await cloudinary.uploader.upload(req.file.path, { resource_type: "image", folder: "doctors-suite/users" });
+      updateData.image = upload.secure_url;
+    }
+
+    const updatedUser = await userModel.findByIdAndUpdate(userId, updateData, { new: true, runValidators: true }).select("-password");
+    if (!updatedUser) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    return res.status(200).json({ success: true, message: "Profile updated successfully.", user: updatedUser });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Internal server error" });
+    console.error("updateProfile error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update profile." });
   }
 };
 
-export { registerUser, loginUser, getProfile, updateProfile };
+export { registerUser, loginUser, getProfile, updateProfile, forgotPassword, resetPassword };

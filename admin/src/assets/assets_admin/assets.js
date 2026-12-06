@@ -1,5 +1,6 @@
 import add_icon from './add_icon.svg'
 import logo from './logo.svg'
+import admin_logo from './logo.svg'
 import appointment_icon from './appointment_icon.svg'
 import cancel_icon from './cancel_icon.svg'
 import doctor_icon from './doctor_icon.svg'
@@ -13,6 +14,7 @@ import earning_icon from './earning_icon.svg'
 import patients_icon from './patients_icon.svg'
 
 export const assets = {
+    admin_logo,
     add_icon,
     logo,
     appointment_icon,

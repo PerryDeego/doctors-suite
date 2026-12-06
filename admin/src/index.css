@@ -4,14 +4,14 @@
 @tailwind components;
 @tailwind utilities;
 
-*{
-    font-family: Outfit;
+* {
+  font-family: Outfit, system-ui, -apple-system, sans-serif;
 }
 
-.active hr {
-    @apply block
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
 }
 
 ::-webkit-scrollbar {
-    @apply hidden
+  @apply hidden;
 }

@@ -1,18 +1,22 @@
 import mongoose from 'mongoose';
 
 const connectDB = async () => {
-    // ----- Connect to the database
-    await mongoose.connect(`${process.env.MONGODB_URI}/doctors_suite`);
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error('MONGODB_URI is not set');
+  }
 
-    // ------ Listen for the 'connected' event
-    mongoose.connection.on('connected', () => {
-        console.log('Database is now connected.');
-    });
+  mongoose.connection.on('connected', () => {
+    console.log('Database connected');
+  });
 
-    // ------ Throw Error: Handle connection errors
-    mongoose.connection.on('error', (err) => {
-        console.error(`Database connection error: ${err}`);
-    });
-}
+  mongoose.connection.on('error', (err) => {
+    console.error(`Database connection error: ${err}`);
+  });
+
+  await mongoose.connect(uri, {
+    dbName: 'doctors_suite',
+  });
+};
 
 export default connectDB;
